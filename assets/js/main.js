@@ -44,6 +44,40 @@
   const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   const tanggal = d => d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
 
+  // tampilkan elemen; untuk judul per-huruf, buka topengnya setelah animasi selesai (biar ekor huruf tidak terpotong)
+  function show(el) {
+    if (!el || el.classList.contains("in")) return;
+    el.classList.add("in");
+    if (el.classList.contains("split-me")) {
+      const n = el.querySelectorAll(".ch").length;
+      setTimeout(() => el.classList.add("done"), 1300 + n * 26);
+    }
+  }
+
+  // kecilkan otomatis tulisan panjang supaya muat di wadahnya (tidak keluar/terpotong)
+  function fit(el, box) {
+    if (!el || !box) return;
+    el.style.fontSize = "";
+    const cs = getComputedStyle(box);
+    const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.offsetWidth > avail && n++ < 40) { fs *= .94; el.style.fontSize = fs + "px"; }
+  }
+  // untuk elemen yang lebarnya sudah ikut wadah: kecilkan sampai kata terpanjangnya tidak keluar
+  function fitSelf(el) {
+    if (!el) return;
+    el.style.fontSize = "";
+    let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+    while (el.scrollWidth > el.clientWidth + 1 && n++ < 30) { fs *= .94; el.style.fontSize = fs + "px"; }
+  }
+  const fitAll = () => {
+    $$(".front .word").forEach(fitSelf);
+    fit($(".intro-for .script"), $("#intro"));
+    fit($("#ilWord"), $("#interlude .sticky"));
+    if ($("#result").classList.contains("show")) fit($("#resTitle"), $(".res-card"));
+  };
+  let fitT; addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(fitAll, 150); });
+
   /* ------------------------------------------------ isi dari CONFIG */
   $$("[data-c]").forEach(e => { e.textContent = C[e.dataset.c] || ""; });
   const H = C.hero;
@@ -234,7 +268,7 @@
     (function tick(t) {
       const k = Math.min((t - t0) / dur, 1), e = 1 - Math.pow(1 - k, 3);
       set("loadPct", Math.round(e * 100) + "%");
-      if (k < 1) requestAnimationFrame(tick); else ready.then(() => intro.classList.add("ready"));
+      if (k < 1) requestAnimationFrame(tick); else ready.then(() => { fitAll(); intro.classList.add("ready"); });
     })(t0);
   })();
 
@@ -257,8 +291,8 @@
     // hero berurutan
     const seq = [
       [0, () => $(".kicker").classList.add("in")],
-      [150, () => $("#heroAtas").classList.add("in")],
-      [450, () => { $("#heroKata").classList.add("in"); $("#heroBawah").classList.add("in"); }],
+      [150, () => show($("#heroAtas"))],
+      [450, () => { show($("#heroKata")); show($("#heroBawah")); }],
       [1100, () => $(".u-svg").classList.add("on")],
       [700, () => $("#heroStack").classList.add("in")],
       [1000, () => $(".lede").classList.add("in")],
@@ -271,7 +305,7 @@
     // tampil saat digulir (berurutan dalam satu kelompok)
     const io = new IntersectionObserver(es => es.forEach(e => {
       if (!e.isIntersecting) return;
-      e.target.classList.add("in"); io.unobserve(e.target);
+      show(e.target); io.unobserve(e.target);
     }), { rootMargin: "0px 0px -10% 0px", threshold: .12 });
     const groups = new Map();
     // footer ada di paling bawah halaman, jadi pakai pemicu tanpa margin
@@ -434,6 +468,7 @@
     r.classList.remove("yes", "no"); r.classList.add("show", yes ? "yes" : "no"); r.setAttribute("aria-hidden", "false");
     set("resTag", (yes ? "jawaban: dimaafin" : "jawaban: belum") + " · " + tanggal(new Date()));
     set("resTitle", d.judul); set("resText", d.teks); set("sendNote", "");
+    fit($("#resTitle"), $(".res-card"));
     const showGh = ghOk && (yes || C.simpanJugaKalauTidak), showWa = !!C.whatsapp;
     $("#sendGh").hidden = !showGh; $("#sendWa").hidden = !showWa;
     $("#sendbox").classList.toggle("on", showGh || showWa);
@@ -441,7 +476,7 @@
     if (yes) for (let i = 0; i < 5; i++) setTimeout(() => burst(Math.random() * innerWidth, innerHeight * (.2 + Math.random() * .4), 70), i * 280);
     else if (musicOk && !bgm.paused) fadeTo((L.volume ?? .6) * .4, 2000);
     if (hasG) {
-      gsap.fromTo("#resTitle", { clipPath: "inset(-30% 120% -30% -20%)" }, { clipPath: "inset(-30% -20% -30% -20%)", duration: 2, ease: "power2.inOut", delay: .3 });
+      gsap.fromTo("#resTitle", { clipPath: "inset(-30% 120% -30% -20%)" }, { clipPath: "inset(-30% -20% -30% -20%)", duration: 2, ease: "power2.inOut", delay: .3, clearProps: "clipPath" });
       gsap.fromTo(["#resText", "#sendbox", "#again"], { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .9, stagger: .2, delay: 1.2 });
     }
   }
